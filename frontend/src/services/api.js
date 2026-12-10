@@ -32,6 +32,26 @@ async function tryFetchBackend(endpoint, timeoutMs = 2500) {
   return null;
 }
 
+export async function checkBackendHealth() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    const rootBase = getApiBase().replace(/\/api$/, '');
+    const res = await fetch(`${rootBase}/health`, {
+      signal: controller.signal,
+      headers: { 'Accept': 'application/json' }
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      return { isOnline: true, version: data.version || '1.2.0', status: 'connected' };
+    }
+  } catch (e) {
+    // Backend offline - standalone device edge mode
+  }
+  return { isOnline: false, version: 'Local Device Engine', status: 'standalone' };
+}
+
 export async function fetchTraffic(domain) {
   const backendData = await tryFetchBackend(`/traffic/analyze?domain=${encodeURIComponent(domain)}`);
   if (backendData) return backendData;

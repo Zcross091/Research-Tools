@@ -3,7 +3,7 @@ import {
   Globe, Search, TrendingUp, Layers, Flag, ExternalLink, Cpu, 
   Clock, Eye, BarChart3, PieChart as PieIcon, Sparkles, AlertCircle,
   Smartphone, Monitor, Share2, ArrowUpRight, ShieldCheck, Users,
-  FolderGit2, Link2, Target, GitCompare, Megaphone
+  FolderGit2, Link2, Target, GitCompare, Megaphone, RefreshCw
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, 
@@ -98,7 +98,7 @@ export default function TrafficDashboard({ data, loading, onSearch, onCompare })
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
               placeholder="Enter domain or subpath e.g. stripe.com, amazon.com/electronics, northexmarketing.com..."
-              className="w-full pl-12 pr-4 py-4 bg-sky-50/40 border border-sky-200/80 rounded-2xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-sky-500 focus:ring-4 focus:ring-sky-100 text-sm font-semibold transition-all"
+              className="w-full pl-12 pr-4 py-4 bg-sky-50/40 border border-sky-200/80 rounded-2xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-sky-500 focus:ring-4 focus:ring-sky-100 text-sm font-semibold transition-all font-mono"
             />
           </div>
           <button
@@ -130,6 +130,23 @@ export default function TrafficDashboard({ data, loading, onSearch, onCompare })
         </div>
       </div>
 
+      {!data && !loading && (
+        <div className="p-12 rounded-3xl bg-white dark:bg-slate-900 border border-sky-100 dark:border-slate-800 shadow-sm text-center space-y-4">
+          <Globe className="w-12 h-12 text-sky-500 mx-auto opacity-80" />
+          <div className="space-y-1">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">No Active Website Data Selected</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Enter a target domain above or load an instant baseline benchmark.</p>
+          </div>
+          <button
+            onClick={() => onSearch('stripe.com')}
+            className="px-6 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-2xl transition-all shadow-md active:scale-95 inline-flex items-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Load Stripe.com Baseline</span>
+          </button>
+        </div>
+      )}
+
       {data && (
         <div className="space-y-6">
           {/* Header Card */}
@@ -143,7 +160,7 @@ export default function TrafficDashboard({ data, loading, onSearch, onCompare })
               />
               <div>
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">{data.domain}</h2>
+                  <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight font-mono">{data.domain}</h2>
                   <a 
                     href={`https://${data.domain}`} 
                     target="_blank" 
@@ -170,7 +187,7 @@ export default function TrafficDashboard({ data, loading, onSearch, onCompare })
               <ConfidenceBadge confidence={data.confidence} />
               <button
                 onClick={() => onCompare && onCompare(data.domain)}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition-all shadow-xs flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <GitCompare className="w-3.5 h-3.5" />
                 <span>Compare</span>
@@ -272,7 +289,7 @@ export default function TrafficDashboard({ data, loading, onSearch, onCompare })
                     <button
                       key={range}
                       onClick={() => setActiveRange(range)}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all ${
+                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                         activeRange === range ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-sky-700'
                       }`}
                     >
@@ -450,7 +467,7 @@ export default function TrafficDashboard({ data, loading, onSearch, onCompare })
                 placeholder="Filter keywords..."
                 value={keywordFilter}
                 onChange={(e) => setKeywordFilter(e.target.value)}
-                className="px-3.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium w-full sm:w-56"
+                className="px-3.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium w-full sm:w-56 font-mono"
               />
             </div>
 

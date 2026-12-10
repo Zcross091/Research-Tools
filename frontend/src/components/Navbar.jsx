@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Globe, TrendingUp, Youtube, Users, GitCompare, Download,
-  ShieldCheck, Database, Settings, Sun, Moon, Laptop
+  ShieldCheck, Database, Settings, Sun, Moon, Laptop, Cpu, Zap, RefreshCw
 } from 'lucide-react';
 import OmniLogo from './OmniLogo';
+import { checkBackendHealth } from '../services/api';
 
 export default function Navbar({
   activeTab,
@@ -14,6 +15,20 @@ export default function Navbar({
   isDarkMode,
   onToggleDarkMode
 }) {
+  const [engineStatus, setEngineStatus] = useState({ isOnline: false, version: 'Checking...', status: 'checking' });
+  const [pinging, setPinging] = useState(false);
+
+  const verifyEngineStatus = async () => {
+    setPinging(true);
+    const health = await checkBackendHealth();
+    setEngineStatus(health);
+    setTimeout(() => setPinging(false), 500);
+  };
+
+  useEffect(() => {
+    verifyEngineStatus();
+  }, []);
+
   const tabs = [
     { id: 'traffic', label: 'Website Intelligence', icon: Globe },
     { id: 'keywords', label: 'Keywords & Trends', icon: TrendingUp },
@@ -29,9 +44,36 @@ export default function Navbar({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           
-          {/* Logo */}
-          <div className="cursor-pointer" onClick={() => setActiveTab('traffic')}>
-            <OmniLogo showText={true} className="w-10 h-10" />
+          {/* Logo & Dual-Engine Status */}
+          <div className="flex items-center gap-3">
+            <div className="cursor-pointer" onClick={() => setActiveTab('traffic')}>
+              <OmniLogo showText={true} className="w-10 h-10" />
+            </div>
+
+            {/* Live Dual-Engine Connection Badge */}
+            <button
+              onClick={verifyEngineStatus}
+              title="Click to ping backend engine connection"
+              className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border transition-all shadow-xs ${
+                engineStatus.isOnline
+                  ? 'bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                  : 'bg-sky-50 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${engineStatus.isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-sky-500'}`}></span>
+              {engineStatus.isOnline ? (
+                <>
+                  <Zap className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  <span>Python Backend ({engineStatus.version})</span>
+                </>
+              ) : (
+                <>
+                  <Cpu className="w-3 h-3 text-sky-600 dark:text-sky-400" />
+                  <span>Device Edge Engine (Offline)</span>
+                </>
+              )}
+              <RefreshCw className={`w-3 h-3 text-slate-400 ml-0.5 ${pinging ? 'animate-spin' : ''}`} />
+            </button>
           </div>
 
           {/* Navigation Tabs */}
@@ -77,7 +119,7 @@ export default function Navbar({
 
             <button
               onClick={onOpenSettings}
-              title="Configure API Keys"
+              title="Configure API Keys & Telemetry"
               className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:text-sky-700 bg-slate-50 dark:bg-slate-800 hover:bg-sky-50 border border-slate-200 dark:border-slate-700 transition-all"
             >
               <Settings className="w-4 h-4" />

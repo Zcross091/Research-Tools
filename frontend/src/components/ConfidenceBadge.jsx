@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Info, Activity } from 'lucide-react';
+import { ShieldCheck, Info, Cpu, Globe } from 'lucide-react';
 
 export default function ConfidenceBadge({ confidence }) {
   const [showTooltip, setShowTooltip] = useState(false);
@@ -13,6 +13,8 @@ export default function ConfidenceBadge({ confidence }) {
     : 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800 hover:bg-amber-100';
   const dotClass = isHigh ? 'bg-sky-500' : 'bg-amber-500';
 
+  const hw = confidence.device_hardware;
+
   return (
     <div className="relative inline-block text-left">
       <button
@@ -20,7 +22,7 @@ export default function ConfidenceBadge({ confidence }) {
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
         onClick={() => setShowTooltip(!showTooltip)}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${colorClass} transition-all shadow-xs`}
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${colorClass} transition-all shadow-xs cursor-pointer`}
       >
         <span className={`w-2 h-2 rounded-full animate-pulse ${dotClass}`}></span>
         <ShieldCheck className="w-4 h-4" />
@@ -47,6 +49,20 @@ export default function ConfidenceBadge({ confidence }) {
               <span className="text-slate-500 dark:text-slate-400 font-medium">Freshness: </span>
               <span className="text-slate-800 dark:text-slate-200 font-mono">{confidence.data_freshness || "< 24 Hours Real-Time"}</span>
             </div>
+
+            {hw && (
+              <div className="p-2 bg-sky-50 dark:bg-slate-800 rounded-xl border border-sky-100 dark:border-slate-700 space-y-1 font-mono text-[11px]">
+                <div className="flex items-center justify-between font-bold text-sky-800 dark:text-sky-300">
+                  <span className="flex items-center gap-1"><Cpu className="w-3 h-3" /> Device Cores:</span>
+                  <span>{hw.cpu_threads} Threads</span>
+                </div>
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                  <span className="flex items-center gap-1"><Globe className="w-3 h-3" /> DNS DoH:</span>
+                  <span className="truncate max-w-[140px]">{hw.dns_provider}</span>
+                </div>
+              </div>
+            )}
+
             <div className="text-[11px] text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-slate-800 p-2 rounded-xl border border-sky-100 dark:border-slate-700">
               Verified with live datasets, telemetry panels & ICANN registry.
             </div>
