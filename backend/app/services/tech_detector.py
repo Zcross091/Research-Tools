@@ -3,6 +3,7 @@ import re
 from bs4 import BeautifulSoup
 from typing import List, Dict, Tuple
 from app.models.schemas import TechStackItem
+from app.services.url_guard import ssrf_event_hooks, validate_fetch_url
 
 TECH_SIGNATURES = [
     # CMS / eCommerce
@@ -58,7 +59,10 @@ async def detect_technologies(domain: str) -> Tuple[List[TechStackItem], str, st
     url = f"https://{domain}" if not domain.startswith("http") else domain
     
     try:
-        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"}) as client:
+        # SSRF guard: refuse non-public initial targets and any redirect hop
+        # onto a loopback/private/link-local address.
+        validate_fetch_url(url)
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, event_hooks=ssrf_event_hooks(), headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"}) as client:
             resp = await client.get(url)
             html_text = resp.text
             headers = {k.lower(): v.lower() for k, v in resp.headers.items()}

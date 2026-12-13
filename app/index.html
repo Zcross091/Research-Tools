@@ -4,12 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="OmniResearch PRO — website traffic, keyword trends, creator/video SEO, audience intelligence and site audits in one suite." />
+    <meta name="theme-color" content="#0284c7" />
+    <meta name="color-scheme" content="light dark" />
     <title>OmniResearch PRO - All-in-One Intelligence Platform</title>
+    <script>
+      // Apply the saved/OS theme before first paint to avoid a light flash.
+      // Mirrors the logic in src/App.jsx (key: theme_dark).
+      try {
+        var saved = localStorage.getItem('theme_dark');
+        var dark = saved !== null
+          ? saved === 'true'
+          : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) { /* storage unavailable — default light */ }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" >
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <script type="module"  src="./assets/index-D_P9JEtT.js"></script>
-    <link rel="stylesheet"  href="./assets/index-PdwpXdt9.css">
+    <script type="module"  src="./assets/index-B7urYYAv.js"></script>
+    <link rel="modulepreload"  href="./assets/charts-BmLq4eFr.js">
+    <link rel="stylesheet"  href="./assets/index-CRH40DZK.css">
   </head>
   <body class="bg-[#f0f7ff] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-sky-500 selection:text-white transition-colors duration-200">
     <div id="root"></div>

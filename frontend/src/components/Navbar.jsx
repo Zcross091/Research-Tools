@@ -46,9 +46,9 @@ export default function Navbar({
           
           {/* Logo & Dual-Engine Status */}
           <div className="flex items-center gap-3">
-            <div className="cursor-pointer" onClick={() => setActiveTab('traffic')}>
+            <button type="button" className="cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" onClick={() => setActiveTab('traffic')} aria-label="OmniResearch — go to Website Intelligence">
               <OmniLogo showText={true} className="w-10 h-10" />
-            </div>
+            </button>
 
             {/* Live Dual-Engine Connection Badge */}
             <button
@@ -85,6 +85,7 @@ export default function Navbar({
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                     isActive
                       ? 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-400 shadow-xs border border-sky-200/80 dark:border-slate-700'
@@ -102,6 +103,8 @@ export default function Navbar({
           <div className="flex items-center gap-2">
             <button
               onClick={onToggleDarkMode}
+              aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-pressed={isDarkMode}
               title="Toggle Light/Dark Theme"
               className="p-2 rounded-xl text-slate-500 dark:text-amber-400 hover:text-sky-700 bg-slate-50 dark:bg-slate-800 hover:bg-sky-50 border border-slate-200 dark:border-slate-700 transition-all"
             >
@@ -119,6 +122,7 @@ export default function Navbar({
 
             <button
               onClick={onOpenSettings}
+              aria-label="Configure API keys and telemetry"
               title="Configure API Keys & Telemetry"
               className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:text-sky-700 bg-slate-50 dark:bg-slate-800 hover:bg-sky-50 border border-slate-200 dark:border-slate-700 transition-all"
             >
@@ -144,6 +148,7 @@ export default function Navbar({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
+                aria-current={activeTab === tab.id ? 'page' : undefined}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   isActive
                     ? 'bg-sky-600 text-white shadow-xs'

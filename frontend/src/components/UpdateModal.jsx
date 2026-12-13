@@ -1,14 +1,16 @@
 import React from 'react';
 import { Sparkles, Download, X, Smartphone, Monitor, CheckCircle2 } from 'lucide-react';
+import { useModalA11y, backdropClose } from './useModalA11y';
 
 export default function UpdateModal({ updateInfo, onClose }) {
+  useModalA11y(!!updateInfo, onClose);
   if (!updateInfo) return null;
 
   const isUpToDate = !updateInfo.hasUpdate;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-sky-100 dark:border-slate-800 shadow-2xl shadow-sky-500/10 space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200" onClick={backdropClose(onClose)}>
+      <div role="dialog" aria-modal="true" aria-label="Software update" className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-sky-100 dark:border-slate-800 shadow-2xl shadow-sky-500/10 space-y-5">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-sky-100 dark:border-slate-800 pb-3">
@@ -27,6 +29,7 @@ export default function UpdateModal({ updateInfo, onClose }) {
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />

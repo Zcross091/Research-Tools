@@ -30,7 +30,7 @@ cache.db
 *.env
 release.keystore.base64.txt
 *.keystore
-!scripts/release.keystore
+scripts/release.keystore
 
 # System & IDE files
 .DS_Store

@@ -5,18 +5,25 @@ from app.services.connector_service import parse_gsc_csv, parse_ga4_csv, get_fir
 
 router = APIRouter(prefix="/api/connectors", tags=["connectors"])
 
+MAX_CSV_BYTES = 10 * 1024 * 1024  # 10 MiB hard cap on connector uploads
+
+async def _read_csv_upload(file: UploadFile, label: str) -> str:
+    if not (file.filename or "").lower().endswith('.csv'):
+        raise HTTPException(status_code=400, detail=f"Only CSV files are accepted for {label} uploads.")
+    raw = await file.read(MAX_CSV_BYTES + 1)
+    if len(raw) > MAX_CSV_BYTES:
+        raise HTTPException(status_code=413, detail=f"{label} CSV exceeds the 10 MiB upload limit.")
+    return raw.decode("utf-8", errors="ignore")
+
 @router.post("/gsc/upload")
 async def upload_gsc_performance(
-    domain: str = Form(...),
+    domain: str = Form(..., max_length=253),
     file: UploadFile = File(...)
 ):
     """
     Upload Google Search Console Performance CSV export for a target domain.
     """
-    if not file.filename.endswith('.csv'):
-        raise HTTPException(status_code=400, detail="Only CSV files are accepted for Google Search Console uploads.")
-
-    content = (await file.read()).decode("utf-8", errors="ignore")
+    content = await _read_csv_upload(file, "Google Search Console")
     parsed = parse_gsc_csv(content, domain)
     return {
         "status": "success",
@@ -26,16 +33,13 @@ async def upload_gsc_performance(
 
 @router.post("/ga4/upload")
 async def upload_ga4_traffic(
-    domain: str = Form(...),
+    domain: str = Form(..., max_length=253),
     file: UploadFile = File(...)
 ):
     """
     Upload Google Analytics 4 Traffic/Pages CSV export for a target domain.
     """
-    if not file.filename.endswith('.csv'):
-        raise HTTPException(status_code=400, detail="Only CSV files are accepted for GA4 uploads.")
-
-    content = (await file.read()).decode("utf-8", errors="ignore")
+    content = await _read_csv_upload(file, "GA4")
     parsed = parse_ga4_csv(content, domain)
     return {
         "status": "success",
@@ -44,7 +48,7 @@ async def upload_ga4_traffic(
     }
 
 @router.get("/summary", response_model=FirstPartySummaryResponse)
-def get_connector_summary(domain: str = Query(..., description="Target domain name")):
+def get_connector_summary(domain: str = Query(..., max_length=253, description="Target domain name")):
     """
     Retrieves connected first-party dataset status (GSC & GA4) for a domain.
     """

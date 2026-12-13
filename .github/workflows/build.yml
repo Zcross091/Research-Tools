@@ -28,12 +28,12 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: frontend/package.json
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install Frontend Dependencies
         run: |
           cd frontend
-          npm install
+          npm ci
 
       - name: Build Web Application Bundle
         run: |
@@ -55,9 +55,21 @@ jobs:
           ./gradlew assembleRelease --stacktrace
 
       - name: Sign APK with Permanent Keystore (In-Place Updates)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          cp scripts/release.keystore release.keystore
-          echo "Using permanent repository release.keystore (Fingerprint: DB:C6:15:2E...)"
+          # The signing keystore and its passwords must NEVER live in the repo.
+          # They are supplied exclusively via GitHub Actions secrets (see
+          # scripts/generate-keystore.ps1). Fail loudly if they are missing
+          # rather than silently producing an unsigned/untrusted APK.
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing Android signing secrets. Set ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in repo Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
 
           # Locate the compiled unsigned APK
           APK_RAW=$(find frontend/android/app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
@@ -70,14 +82,15 @@ jobs:
           # Sign using v1, v2, and v3 signature schemes for in-place upgrade compatibility
           $APKSIGNER sign \
             --ks release.keystore \
-            --ks-key-alias "omniresearch" \
-            --ks-pass "pass:OmniResearch2026!" \
-            --key-pass "pass:OmniResearch2026!" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --key-pass "env:KEY_PASSWORD" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out OmniResearch-release.apk \
             "$APK_RAW"
+          rm -f release.keystore
 
           # Verify signature integrity
           $APKSIGNER verify --verbose OmniResearch-release.apk

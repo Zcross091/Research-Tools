@@ -20,6 +20,9 @@ from app.models.schemas import (
     SiteAuditResponse, CrawledPageItem, IssueItem, LinkCheckResult
 )
 from app.database import save_site_audit, get_site_audit
+from app.services.url_guard import (
+    UnsafeTargetError, assert_host_resolves_public, ssrf_event_hooks, validate_hostname,
+)
 
 USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -29,9 +32,9 @@ USER_AGENTS = [
 ]
 
 def clean_url_host(url: str) -> str:
-    """Extract root hostname from URL."""
+    """Extract root hostname from URL (scheme, port and credentials dropped)."""
     parsed = urlparse(url if url.startswith("http") else f"https://{url}")
-    host = parsed.netloc.lower()
+    host = (parsed.hostname or "").lower()
     if host.startswith("www."):
         host = host[4:]
     return host
@@ -70,7 +73,10 @@ async def audit_domain_site(domain: str, max_pages: int = 20) -> SiteAuditRespon
     """
     Executes asynchronous BFS web crawl and SEO audit analysis with rate limiting, polite delays, and sitemap seeding.
     """
-    root_host = clean_url_host(domain)
+    root_host = validate_hostname(clean_url_host(domain))
+    # SSRF guard: refuse loopback/private/link-local targets (incl. cloud
+    # metadata IPs) after DNS resolution, before any request is made.
+    await assert_host_resolves_public(root_host)
     start_url = f"https://{root_host}"
 
     visited_urls: Set[str] = set()
@@ -85,7 +91,9 @@ async def audit_domain_site(domain: str, max_pages: int = 20) -> SiteAuditRespon
     # Concurrency throttling: max 5 concurrent HTTP requests
     semaphore = asyncio.Semaphore(5)
 
-    async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
+    # event_hooks re-validate every request — including each redirect hop —
+    # so a public page cannot bounce the crawler onto an internal address.
+    async with httpx.AsyncClient(timeout=6.0, follow_redirects=True, event_hooks=ssrf_event_hooks()) as client:
         # Seed queue with discovered sitemap URLs
         sitemap_urls = await discover_sitemap_urls(client, root_host)
         for smu in sitemap_urls:
@@ -137,7 +145,9 @@ async def audit_domain_site(domain: str, max_pages: int = 20) -> SiteAuditRespon
                     top_issues.append(iss)
                     issue_counts["errors"] += 1
 
-                if status_code == 200 and "text/html" in resp.headers.get("content-type", ""):
+                content_length = resp.headers.get("content-length", "")
+                oversized = content_length.isdigit() and int(content_length) > 5_000_000
+                if status_code == 200 and not oversized and "text/html" in resp.headers.get("content-type", ""):
                     soup = BeautifulSoup(resp.text[:500000], "html.parser")
 
                     # 1. Page Title

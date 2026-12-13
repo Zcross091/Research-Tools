@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import Navbar from './components/Navbar';
-import TrafficDashboard from './components/TrafficDashboard';
-import KeywordDashboard from './components/KeywordDashboard';
-import SocialDashboard from './components/SocialDashboard';
-import AudienceDashboard from './components/AudienceDashboard';
-import SiteAuditDashboard from './components/SiteAuditDashboard';
-import ComparisonView from './components/ComparisonView';
-import DownloadPortal from './components/DownloadPortal';
+// Dashboards pull in Recharts (~large) — load each tab on demand instead of
+// shipping every charting code path in the initial bundle.
+const TrafficDashboard = lazy(() => import('./components/TrafficDashboard'));
+const KeywordDashboard = lazy(() => import('./components/KeywordDashboard'));
+const SocialDashboard = lazy(() => import('./components/SocialDashboard'));
+const AudienceDashboard = lazy(() => import('./components/AudienceDashboard'));
+const SiteAuditDashboard = lazy(() => import('./components/SiteAuditDashboard'));
+const ComparisonView = lazy(() => import('./components/ComparisonView'));
+const DownloadPortal = lazy(() => import('./components/DownloadPortal'));
 import ExportReportModal from './components/ExportReportModal';
 import ConnectorsModal from './components/ConnectorsModal';
 import SettingsModal from './components/SettingsModal';
@@ -23,19 +25,23 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 export default function App() {
   const [activeTab, setActiveTab] = useState('traffic');
   
-  // Dark Mode Theme state
+  // Dark Mode Theme state: saved preference wins; otherwise follow the OS.
+  // localStorage access is guarded — it throws in some sandboxed/file contexts.
   const [isDarkMode, setIsDarkMode] = useState(() => {
-    return localStorage.getItem('theme_dark') === 'true';
+    try {
+      const saved = localStorage.getItem('theme_dark');
+      if (saved !== null) return saved === 'true';
+    } catch (e) { /* storage unavailable — fall through to OS preference */ }
+    return typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
   useEffect(() => {
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme_dark', 'true');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme_dark', 'false');
-    }
+    document.documentElement.classList.toggle('dark', isDarkMode);
+    try {
+      localStorage.setItem('theme_dark', String(isDarkMode));
+    } catch (e) { /* storage unavailable — theme simply won't persist */ }
   }, [isDarkMode]);
 
   // Splash & Update states
@@ -91,85 +97,97 @@ export default function App() {
     }
   };
 
+  // Monotonic sequence per resource: if the user searches again (or switches
+  // context) while a slow request is in flight, the stale response must not
+  // overwrite newer state, clear the spinner, or flash an old error.
+  const requestSeq = useRef({ traffic: 0, keywords: 0, social: 0, tags: 0, audience: 0, audit: 0 });
+
   const handleSearchTraffic = async (domain) => {
+    const seq = ++requestSeq.current.traffic;
     setLoading(true);
     setError(null);
     try {
       const res = await fetchTraffic(domain);
-      setTrafficData(res);
+      if (seq === requestSeq.current.traffic) setTrafficData(res);
     } catch (err) {
-      setError(err.message || 'Failed to analyze website traffic.');
+      if (seq === requestSeq.current.traffic) setError(err.message || 'Failed to analyze website traffic.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current.traffic) setLoading(false);
     }
   };
 
   const handleSearchKeywords = async (query, country = selectedKeywordCountry) => {
+    const seq = ++requestSeq.current.keywords;
     setLoading(true);
     setError(null);
     setSelectedKeywordCountry(country);
     try {
       const res = await fetchKeywords(query, country);
-      setKeywordsData(res);
+      if (seq === requestSeq.current.keywords) setKeywordsData(res);
     } catch (err) {
-      setError(err.message || 'Failed to analyze keyword.');
+      if (seq === requestSeq.current.keywords) setError(err.message || 'Failed to analyze keyword.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current.keywords) setLoading(false);
     }
   };
 
   const handleSearchSocial = async (query) => {
+    const seq = ++requestSeq.current.social;
     setLoading(true);
     setError(null);
     try {
       const res = await fetchSocial(query);
+      if (seq !== requestSeq.current.social) return;
       setSocialData(res);
       if (res.video_analysis) {
         setTagAnalysis(res.video_analysis);
       }
     } catch (err) {
-      setError(err.message || 'Failed to analyze social creator.');
+      if (seq === requestSeq.current.social) setError(err.message || 'Failed to analyze social creator.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current.social) setLoading(false);
     }
   };
 
   const handleInspectTags = async (videoIdOrUrl) => {
+    const seq = ++requestSeq.current.tags;
     setTagLoading(true);
     setError(null);
     try {
       const res = await fetchVideoTags(videoIdOrUrl);
-      setTagAnalysis(res);
+      if (seq === requestSeq.current.tags) setTagAnalysis(res);
     } catch (err) {
-      setError(err.message || 'Failed to extract video tags.');
+      if (seq === requestSeq.current.tags) setError(err.message || 'Failed to extract video tags.');
     } finally {
-      setTagLoading(false);
+      if (seq === requestSeq.current.tags) setTagLoading(false);
     }
   };
 
   const handleSearchAudience = async (topic) => {
+    const seq = ++requestSeq.current.audience;
     setLoading(true);
     setError(null);
     try {
       const res = await fetchAudience(topic);
-      setAudienceData(res);
+      if (seq === requestSeq.current.audience) setAudienceData(res);
     } catch (err) {
-      setError(err.message || 'Failed to analyze audience.');
+      if (seq === requestSeq.current.audience) setError(err.message || 'Failed to analyze audience.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current.audience) setLoading(false);
     }
   };
 
   const handleRunSiteAudit = async (domain) => {
+    const seq = ++requestSeq.current.audit;
     setLoading(true);
     setError(null);
     try {
       const res = await runSiteAudit(domain);
-      setAuditData(res);
+      if (seq === requestSeq.current.audit) setAuditData(res);
     } catch (err) {
-      setError(err.message || 'Failed to perform site audit.');
+      if (seq === requestSeq.current.audit) setError(err.message || 'Failed to perform site audit.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current.audit) setLoading(false);
     }
   };
 
@@ -231,7 +249,13 @@ export default function App() {
           </div>
         )}
 
-        {/* Tab Views */}
+        {/* Tab Views (lazily loaded; Suspense fallback while a chunk loads) */}
+        <Suspense fallback={(
+          <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-24 gap-3 text-slate-500 dark:text-slate-400">
+            <RefreshCw className="w-6 h-6 animate-spin text-sky-500" />
+            <p className="text-xs font-semibold">Loading module…</p>
+          </div>
+        )}>
         {activeTab === 'traffic' && (
           <TrafficDashboard
             data={trafficData}
@@ -283,6 +307,7 @@ export default function App() {
         {activeTab === 'downloads' && (
           <DownloadPortal onNavigateTab={handleTabChange} />
         )}
+        </Suspense>
       </main>
 
       {/* Footer */}

@@ -26,6 +26,7 @@ from app.services.dataforseo_adapter import fetch_dataforseo_backlinks
 from app.services.connector_service import get_first_party_summary
 from app.database import get_cache, set_cache, get_all_settings
 from app.config import DATAFORSEO_LOGIN, DATAFORSEO_PASSWORD
+from app.services.url_guard import validate_hostname
 
 # Known domain baselines
 VERIFIED_BENCHMARKS = {
@@ -271,6 +272,9 @@ async def analyze_domain_traffic(domain_raw: str) -> TrafficResponse:
     folder segmentation, shopper intelligence, 36-month time series, tech stack, and backlinks.
     """
     domain, subpath = clean_domain_and_path(domain_raw)
+    # Reject malformed, local, or non-public-IP targets before any upstream
+    # fetch (RDAP/Tranco path interpolation and homepage tech detection).
+    validate_hostname(domain)
     cache_key = f"traffic:{domain}:{subpath}"
     
     cached = get_cache(cache_key)

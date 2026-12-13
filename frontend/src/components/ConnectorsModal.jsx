@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Upload, CheckCircle2, FileText, Database, ShieldCheck, RefreshCw } from 'lucide-react';
 import { uploadGscCsv, uploadGa4Csv, fetchConnectorSummary } from '../services/api';
 import { parseGscCsvClient, parseGa4CsvClient } from '../services/clientEngine';
+import { useModalA11y, backdropClose } from './useModalA11y';
 
 export default function ConnectorsModal({ isOpen, onClose, currentDomain = 'stripe.com' }) {
   const [domainInput, setDomainInput] = useState(currentDomain);
@@ -9,6 +10,8 @@ export default function ConnectorsModal({ isOpen, onClose, currentDomain = 'stri
   const [uploadingGsc, setUploadingGsc] = useState(false);
   const [uploadingGa4, setUploadingGa4] = useState(false);
   const [message, setMessage] = useState(null);
+
+  useModalA11y(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -32,23 +35,24 @@ export default function ConnectorsModal({ isOpen, onClose, currentDomain = 'stri
     setUploadingGsc(true);
     setMessage(null);
     try {
-      // 1. Try API upload
-      const res = await uploadGscCsv(domainInput, file);
+      // 1. Try API upload (api expects csvText first, then domain)
+      const text = await file.text();
+      const res = await uploadGscCsv(text, domainInput);
       if (res && res.status === 'success') {
         setMessage(res.message || 'Successfully connected Google Search Console CSV.');
       } else {
         throw new Error('API offline');
       }
     } catch (err) {
-      // 2. Client-side fallback read
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target.result;
+      // 2. Client-side fallback parse
+      try {
+        const text = await file.text();
         parseGscCsvClient(text, domainInput);
         setMessage('Connected GSC CSV (Local Persistence Active).');
         loadSummary(domainInput);
-      };
-      reader.readAsText(file);
+      } catch (readErr) {
+        setMessage('Could not process that GSC CSV file.');
+      }
     } finally {
       setUploadingGsc(false);
       loadSummary(domainInput);
@@ -62,21 +66,22 @@ export default function ConnectorsModal({ isOpen, onClose, currentDomain = 'stri
     setUploadingGa4(true);
     setMessage(null);
     try {
-      const res = await uploadGa4Csv(domainInput, file);
+      const text = await file.text();
+      const res = await uploadGa4Csv(text, domainInput);
       if (res && res.status === 'success') {
         setMessage(res.message || 'Successfully connected Google Analytics 4 CSV.');
       } else {
         throw new Error('API offline');
       }
     } catch (err) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target.result;
+      try {
+        const text = await file.text();
         parseGa4CsvClient(text, domainInput);
         setMessage('Connected GA4 CSV (Local Persistence Active).');
         loadSummary(domainInput);
-      };
-      reader.readAsText(file);
+      } catch (readErr) {
+        setMessage('Could not process that GA4 CSV file.');
+      }
     } finally {
       setUploadingGa4(false);
       loadSummary(domainInput);
@@ -86,8 +91,8 @@ export default function ConnectorsModal({ isOpen, onClose, currentDomain = 'stri
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl border border-sky-100 shadow-2xl max-w-xl w-full p-6 space-y-6 animate-in fade-in zoom-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4" onClick={backdropClose(onClose)}>
+      <div role="dialog" aria-modal="true" aria-label="Connect first-party data" className="bg-white dark:bg-slate-900 rounded-2xl border border-sky-100 dark:border-slate-800 shadow-2xl max-w-xl w-full p-6 space-y-6 animate-in fade-in zoom-in duration-200">
 
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-sky-100">
@@ -102,6 +107,7 @@ export default function ConnectorsModal({ isOpen, onClose, currentDomain = 'stri
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />

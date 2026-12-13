@@ -9,7 +9,11 @@
 param(
     [string]$KeystoreFile = "release.keystore",
     [string]$Alias = "omniresearch",
-    [string]$Password = "OmniResearch2026!"
+    # No default password: a hardcoded password in a committed script defeats
+    # the entire purpose of keeping the keystore in GitHub Secrets. Pass one
+    # explicitly, e.g. -Password (Get-Secret)...
+    [Parameter(Mandatory = $true)]
+    [string]$Password
 )
 
 Write-Host "--- Generating 25-Year RSA Keystore for Android In-Place Updates ---" -ForegroundColor Cyan
@@ -51,8 +55,8 @@ Write-Host "Go to your GitHub Repository -> Settings -> Secrets and variables ->
 Write-Host "Add the following 4 Repository Secrets:" -ForegroundColor White
 Write-Host ""
 Write-Host "1. ANDROID_KEYSTORE_BASE64 : (Contents of $b64File)" -ForegroundColor Yellow
-Write-Host "2. KEYSTORE_PASSWORD       : $Password" -ForegroundColor Yellow
+Write-Host "2. KEYSTORE_PASSWORD       : (the -Password value you supplied)" -ForegroundColor Yellow
 Write-Host "3. KEY_ALIAS               : $Alias" -ForegroundColor Yellow
-Write-Host "4. KEY_PASSWORD            : $Password" -ForegroundColor Yellow
+Write-Host "4. KEY_PASSWORD            : (same as KEYSTORE_PASSWORD unless you chose otherwise)" -ForegroundColor Yellow
 Write-Host "==============================================================" -ForegroundColor Cyan
 

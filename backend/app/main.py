@@ -1,7 +1,11 @@
+import os
+import time
+from collections import defaultdict
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.database import init_db
@@ -32,14 +36,58 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for local and web frontends
+# CORS: this backend runs on the operator's machine and holds API keys, so
+# it must not be callable by arbitrary websites from the browser. Allowed
+# origins are the local dev servers, the file:// origin used by Electron /
+# Capacitor ("null"), same-origin hosting (no CORS needed), and any extra
+# origins the operator explicitly lists in OMNI_CORS_ORIGINS (comma-separated,
+# e.g. a deployed web portal origin).
+_CORS_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+    "null",
+]
+_CORS_ORIGINS += [o.strip() for o in os.getenv("OMNI_CORS_ORIGINS", "").split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Accept"],
 )
+
+# Per-IP fixed-window rate limit on /api/* so a buggy client (or a hostile
+# script on the local network) cannot hammer upstream APIs / quotas or spin
+# the crawler in a tight loop. In-memory is deliberate: this is a local-first
+# single-process app; tune with OMNI_RATE_LIMIT_PER_MIN (default 180/min).
+RATE_LIMIT_PER_MIN = int(os.getenv("OMNI_RATE_LIMIT_PER_MIN", "180") or "180")
+_rate_windows: dict[str, list] = defaultdict(lambda: [0.0, 0])
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    if request.url.path.startswith("/api/") and RATE_LIMIT_PER_MIN > 0:
+        client_ip = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        window_start, count = _rate_windows[client_ip]
+        if now - window_start >= 60.0:
+            window_start, count = now, 0
+        count += 1
+        _rate_windows[client_ip] = [window_start, count]
+        if len(_rate_windows) > 5000:  # bound memory: drop expired windows
+            for ip in [k for k, v in _rate_windows.items() if now - v[0] >= 60.0]:
+                del _rate_windows[ip]
+        if count > RATE_LIMIT_PER_MIN:
+            return JSONResponse(
+                {"detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MIN} requests/minute). Slow down and retry shortly."},
+                status_code=429,
+                headers={"Retry-After": "60"},
+            )
+    return await call_next(request)
 
 app.include_router(traffic.router)
 app.include_router(social.router)
@@ -73,7 +121,7 @@ def read_root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    return {"status": "ok", "version": "1.2.0"}
 
 # Clean direct routes for portals and assets
 @app.get("/portal", include_in_schema=False)

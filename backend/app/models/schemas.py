@@ -516,10 +516,12 @@ class FirstPartySummaryResponse(BaseModel):
     updated_at: Optional[str] = None
 
 class ApiKeysSettingPayload(BaseModel):
-    dataforseo_login: Optional[str] = ""
-    dataforseo_password: Optional[str] = ""
-    ahrefs_api_key: Optional[str] = ""
-    crux_api_key: Optional[str] = ""
+    # None (omitted) = leave the stored key untouched; "" = explicitly clear it.
+    # Defaulting to "" would let any partial POST wipe every saved key.
+    dataforseo_login: Optional[str] = Field(default=None, max_length=500)
+    dataforseo_password: Optional[str] = Field(default=None, max_length=500)
+    ahrefs_api_key: Optional[str] = Field(default=None, max_length=500)
+    crux_api_key: Optional[str] = Field(default=None, max_length=500)
 
 class ApiKeysStatusResponse(BaseModel):
     has_dataforseo: bool

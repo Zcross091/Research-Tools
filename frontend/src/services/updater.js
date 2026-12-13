@@ -38,7 +38,9 @@ export async function checkForAppUpdates(repo = 'Zcross091/Research-Tools') {
 
     if (Array.isArray(data.assets)) {
       const apkAsset = data.assets.find(a => a.name.endsWith('.apk'));
-      const exeAsset = data.assets.find(a => a.name.endsWith('.exe'));
+      // Prefer the Setup installer when both Setup and portable builds ship.
+      const exeAssets = data.assets.filter(a => a.name.endsWith('.exe'));
+      const exeAsset = exeAssets.find(a => /setup/i.test(a.name)) || exeAssets[0];
       if (apkAsset) apkUrl = apkAsset.browser_download_url;
       if (exeAsset) exeUrl = exeAsset.browser_download_url;
     }

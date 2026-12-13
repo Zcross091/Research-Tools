@@ -1,13 +1,23 @@
 import sqlite3
 import json
+import logging
 import time
 from typing import Optional, Any, List, Dict
 from app.config import DB_PATH
 
+logger = logging.getLogger(__name__)
+
+def _connect() -> sqlite3.Connection:
+    # busy_timeout: concurrent writers wait instead of failing with
+    # "database is locked" (previously swallowed, silently losing writes).
+    return sqlite3.connect(DB_PATH, timeout=10.0)
+
 def init_db():
     """Initialize SQLite database schema."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = _connect()
     cursor = conn.cursor()
+    # WAL: readers don't block the single writer (audit + cache writes).
+    cursor.execute("PRAGMA journal_mode=WAL")
 
     # 1. Primary cache table
     cursor.execute("""
@@ -55,7 +65,7 @@ def init_db():
 def get_cache(key: str) -> Optional[Any]:
     """Retrieve unexpired cached data by key."""
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         now = time.time()
         cursor.execute("SELECT data FROM cache WHERE cache_key = ? AND expires_at > ?", (key, now))
@@ -64,13 +74,13 @@ def get_cache(key: str) -> Optional[Any]:
         if row:
             return json.loads(row[0])
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
     return None
 
 def set_cache(key: str, data: Any, ttl_seconds: int = 86400):
     """Store data in cache with TTL."""
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         now = time.time()
         expires_at = now + ttl_seconds
@@ -79,15 +89,17 @@ def set_cache(key: str, data: Any, ttl_seconds: int = 86400):
             INSERT OR REPLACE INTO cache (cache_key, data, expires_at, created_at)
             VALUES (?, ?, ?, ?)
         """, (key, serialized, expires_at, now))
+        # Opportunistic prune so expired rows don't grow the DB forever.
+        cursor.execute("DELETE FROM cache WHERE expires_at <= ?", (now,))
         conn.commit()
         conn.close()
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
 
 def save_first_party_data(domain: str, source: str, data: Any):
     """Save or update GSC / GA4 connector data for a domain."""
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         now = time.time()
         serialized = json.dumps(data)
@@ -98,13 +110,13 @@ def save_first_party_data(domain: str, source: str, data: Any):
         conn.commit()
         conn.close()
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
 
 def get_first_party_data(domain: str, source: Optional[str] = None) -> List[Dict[str, Any]]:
     """Retrieve first-party datasets for a domain."""
     results = []
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         if source:
             cursor.execute("SELECT domain, source, data, updated_at FROM first_party_data WHERE domain = ? AND source = ?", (domain.lower(), source.lower()))
@@ -120,13 +132,13 @@ def get_first_party_data(domain: str, source: Optional[str] = None) -> List[Dict
                 "updated_at": r[3]
             })
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
     return results
 
 def save_site_audit(domain: str, audit_data: Any):
     """Persist site audit crawler scan report."""
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         now = time.time()
         serialized = json.dumps(audit_data)
@@ -137,12 +149,12 @@ def save_site_audit(domain: str, audit_data: Any):
         conn.commit()
         conn.close()
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
 
 def get_site_audit(domain: str) -> Optional[Dict[str, Any]]:
     """Fetch latest site audit report for a domain."""
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         cursor.execute("SELECT audit_data FROM site_audits WHERE domain = ?", (domain.lower(),))
         row = cursor.fetchone()
@@ -150,13 +162,13 @@ def get_site_audit(domain: str) -> Optional[Dict[str, Any]]:
         if row:
             return json.loads(row[0])
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
     return None
 
 def save_setting(key_name: str, key_value: str):
     """Save an API key or adapter configuration setting."""
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         now = time.time()
         cursor.execute("""
@@ -166,13 +178,13 @@ def save_setting(key_name: str, key_value: str):
         conn.commit()
         conn.close()
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
 
 def get_all_settings() -> Dict[str, str]:
     """Retrieve all saved settings."""
     settings = {}
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cursor = conn.cursor()
         cursor.execute("SELECT key_name, key_value FROM settings")
         rows = cursor.fetchall()
@@ -180,5 +192,5 @@ def get_all_settings() -> Dict[str, str]:
         for r in rows:
             settings[r[0]] = r[1]
     except Exception:
-        pass
+        logger.warning("database operation failed: %s", exc_info=True)
     return settings

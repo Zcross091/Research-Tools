@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { X, Download, FileSpreadsheet, Printer, Building2, Sparkles } from 'lucide-react';
+import { useModalA11y, backdropClose } from './useModalA11y';
 
 export default function ExportReportModal({ isOpen, onClose, activeTab, currentData }) {
   const [agencyName, setAgencyName] = useState('OmniResearch Enterprise');
   const [agencySubtitle, setAgencySubtitle] = useState('Executive Market & Competitor Intelligence Brief');
+  useModalA11y(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -56,14 +58,22 @@ export default function ExportReportModal({ isOpen, onClose, activeTab, currentD
       rows.push(['Total Pages Crawled', currentData.total_pages_crawled]);
     }
 
-    const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
-    const encodedUri = encodeURI(csvContent);
+    // Proper CSV escaping: values with commas, quotes or newlines (e.g. a
+    // page title or agency name) must not break the spreadsheet columns.
+    const escapeCsv = (value) => {
+      const text = value === null || value === undefined ? '' : String(value);
+      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const csvContent = rows.map(e => e.map(escapeCsv).join(",")).join("\r\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `report-${activeTab}-${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     onClose();
   };
 
@@ -73,7 +83,7 @@ export default function ExportReportModal({ isOpen, onClose, activeTab, currentD
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm" onClick={backdropClose(onClose)}>
 
       {/* Hidden Print-Only White-Label Header */}
       <div className="print-only p-8 space-y-6">
@@ -89,7 +99,7 @@ export default function ExportReportModal({ isOpen, onClose, activeTab, currentD
         </div>
       </div>
 
-      <div className="w-full max-w-lg p-6 sm:p-8 rounded-3xl bg-white border border-sky-100 shadow-2xl space-y-5 no-print">
+      <div role="dialog" aria-modal="true" aria-label="Export intelligence report" className="w-full max-w-lg p-6 sm:p-8 rounded-3xl bg-white border border-sky-100 shadow-2xl space-y-5 no-print">
         <div className="flex items-center justify-between border-b border-sky-100 pb-3">
           <div className="flex items-center gap-2">
             <Download className="w-5 h-5 text-sky-600" />
@@ -97,6 +107,7 @@ export default function ExportReportModal({ isOpen, onClose, activeTab, currentD
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-sky-50 transition-colors"
           >
             <X className="w-5 h-5" />
