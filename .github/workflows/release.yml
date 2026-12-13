@@ -21,6 +21,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download Signed APK from Build Run
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: signed-apk
@@ -29,11 +30,16 @@ jobs:
           path: release-asset
 
       - name: Verify Signed APK File
+        id: verify_apk
         run: |
-          ls -la release-asset/
-          if [ ! -f "release-asset/OmniResearch-release.apk" ]; then
-            echo "Searching for downloaded APK..."
-            find release-asset/ -name "*.apk"
+          ls -la release-asset/ 2>/dev/null || echo "No release-asset directory (no signed artifact)"
+          if [ -f "release-asset/OmniResearch-release.apk" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            # Public-project builds without signing secrets produce no signed
+            # artifact; skipping the publish is success, not failure.
+            echo "::warning::No signed APK artifact found — skipping APK release publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Extract App Version
@@ -43,6 +49,7 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Create GitHub Release
+        if: steps.verify_apk.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.get_version.outputs.version }}

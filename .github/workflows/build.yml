@@ -55,6 +55,7 @@ jobs:
           ./gradlew assembleRelease --stacktrace
 
       - name: Sign APK with Permanent Keystore (In-Place Updates)
+        id: sign_apk
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -63,12 +64,17 @@ jobs:
         run: |
           # The signing keystore and its passwords must NEVER live in the repo.
           # They are supplied exclusively via GitHub Actions secrets (see
-          # scripts/generate-keystore.ps1). Fail loudly if they are missing
-          # rather than silently producing an unsigned/untrusted APK.
+          # scripts/generate-keystore.ps1). This is a public project and a
+          # signed store release is optional: when the secrets are absent we
+          # warn and skip signing (the unsigned build is still uploaded for
+          # CI verification) instead of failing the whole workflow. Set the
+          # four secrets to enable signed releases.
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing Android signing secrets. Set ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in repo Settings > Secrets and variables > Actions."
-            exit 1
+            echo "::warning::Android signing secrets not set — skipping APK signing. Set ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in repo Settings > Secrets and variables > Actions to publish signed releases."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "signed=true" >> "$GITHUB_OUTPUT"
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
 
           # Locate the compiled unsigned APK
@@ -97,9 +103,18 @@ jobs:
           ls -lh OmniResearch-release.apk
 
       - name: Upload Signed APK Artifact
+        if: steps.sign_apk.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: signed-apk
           path: OmniResearch-release.apk
           retention-days: 14
+
+      - name: Upload Unsigned APK Artifact (CI verification only)
+        if: steps.sign_apk.outputs.signed != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-apk
+          path: frontend/android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
 
