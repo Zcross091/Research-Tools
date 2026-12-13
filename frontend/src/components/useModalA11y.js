@@ -22,11 +22,17 @@ export function useModalA11y(isActive, onClose) {
     document.body.style.overflow = 'hidden';
 
     // Focus the first focusable element inside the dialog, if any.
-    const dialog = document.querySelector('[role="dialog" aria-modal="true"]');
-    const focusable = dialog?.querySelector(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    focusable?.focus?.();
+    // Defensive: an a11y convenience must never crash the app (an invalid
+    // selector here previously took the whole UI to the error boundary).
+    try {
+      const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+      const focusable = dialog?.querySelector(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      focusable?.focus?.();
+    } catch (e) {
+      console.warn('[useModalA11y] focus management skipped:', e?.message);
+    }
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);

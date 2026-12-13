@@ -3,7 +3,7 @@
   "description": "All-in-One Market, Competitor, Keyword & Site Intelligence Platform",
   "author": "OmniResearch PRO",
   "private": true,
-  "version": "1.0.14",
+  "version": "1.0.15",
   "type": "module",
   "main": "electron/main.cjs",
   "repository": {
