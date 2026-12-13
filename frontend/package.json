@@ -3,7 +3,7 @@
   "description": "All-in-One Market, Competitor, Keyword & Site Intelligence Platform",
   "author": "OmniResearch PRO",
   "private": true,
-  "version": "1.0.13",
+  "version": "1.0.14",
   "type": "module",
   "main": "electron/main.cjs",
   "repository": {
@@ -53,11 +53,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "${productName} ${version}.${ext}"
