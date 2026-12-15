@@ -7,7 +7,7 @@
 [![Latest release](https://img.shields.io/github/v/release/Zcross091/Research-Tools?label=Latest%20release)](https://github.com/Zcross091/Research-Tools/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Web%20%7C%20Android-lightgrey)](#download)
 
-OmniResearch PRO consolidates the workflows of Similarweb, Semrush/Ahrefs, SocialBlade, vidIQ, SparkToro, and Brandwatch into a single application with a unified interface. It runs in three modes:
+OmniResearch PRO is a **free all-in-one SEO and market research suite** that consolidates the workflows of Similarweb, Semrush, Ahrefs, SocialBlade, vidIQ, SparkToro, and Google Trends into a single application — website traffic checking, keyword research, competitor analysis, backlink intelligence, YouTube analytics, audience research, and full site audits, with no premium-tool subscription required. It runs in three modes:
 
 - **Web portal** — launch instantly in the browser: <https://zcross091.github.io/Research-Tools/>
 - **Desktop (Windows)** — native installer + portable build (Electron)
@@ -15,10 +15,19 @@ OmniResearch PRO consolidates the workflows of Similarweb, Semrush/Ahrefs, Socia
 
 The app is **dual-engine**: when the local Python backend is running it serves live-enriched data; otherwise an on-device estimation engine keeps every module working offline. Every metric carries a transparent **Data Confidence** score and source attribution.
 
+## Screenshots
+
+![OmniResearch website traffic checker dashboard — competitor visits, rankings, traffic channels and directory segmentation](docs/screenshots/website-traffic-checker-dashboard.png)
+
+![OmniResearch site audit tool — SEO health score, crawled pages, broken links and missing meta/canonical issues](docs/screenshots/site-audit-seo-checker.png)
+
+![OmniResearch audience intelligence dashboard — target audience size, platform affinity and sentiment analysis](docs/screenshots/audience-intelligence-dashboard.png)
+
 ---
 
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Quickstart](#quickstart)
@@ -28,6 +37,8 @@ The app is **dual-engine**: when the local Python backend is running it serves l
 - [Testing](#testing)
 - [Security Model](#security-model)
 - [Release Process](#release-process)
+- [How OmniResearch Compares](#how-omniresearch-compares)
+- [FAQ](#faq)
 - [Contributing](#contributing)
 
 ---
@@ -233,6 +244,45 @@ The traffic newly-launched test is fully hermetic (upstream RDAP/Tranco calls st
 
 ---
 
+## How OmniResearch Compares
+
+OmniResearch PRO replaces a stack of separate subscriptions with one interface. Use it if you're looking for a **Similarweb alternative**, a **Semrush alternative**, a **SocialBlade alternative**, or a **Google Trends alternative** without per-tool pricing:
+
+| Capability | Similarweb | Semrush / Ahrefs | SocialBlade / vidIQ | Google Trends | **OmniResearch PRO** |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Website traffic & competitor analysis | ✅ | partial | — | — | ✅ |
+| Keyword research (volume, KD, CPC) | — | ✅ | — | partial | ✅ |
+| Backlink & authority profile | partial | ✅ | — | — | ✅ |
+| YouTube creator analytics & earnings | — | — | ✅ | — | ✅ |
+| Video SEO tag inspector | — | — | ✅ | — | ✅ |
+| Audience & platform affinity | partial | — | partial | — | ✅ |
+| Site audit crawler | — | ✅ | — | — | ✅ |
+| Works offline / no account | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Free core use | ❌ | ❌ | partial | ✅ | ✅ |
+
+> Estimates are model-derived where no public dataset exists (hence the per-metric Data Confidence score); connect your own Google Search Console / GA4 data for exact first-party numbers.
+
+---
+
+## FAQ
+
+### Is OmniResearch a free Similarweb alternative?
+Yes — website traffic estimates, rankings, competitor matrices, traffic channels, and technology detection are built in, without a Similarweb subscription. Connect the optional local backend for live data enrichment.
+
+### Can I do keyword research without Semrush or Ahrefs?
+Yes. Enter any keyword to get search volume, keyword difficulty, CPC, intent classification, trend history, country volumes, rising/breakout queries, People-Also-Ask questions, and a keyword-gap matrix — free, with no account.
+
+### Does it work offline?
+Yes. The dual-engine design falls back to an on-device engine when the Python backend isn't running, so every module keeps working without a connection (live autocomplete, audits, and video-tag extraction use the backend when available).
+
+### Which platforms are supported?
+Web (any modern browser), Windows desktop (installer or portable `.exe`), and Android (signed `.apk` with in-place updates). Download links are on the [releases page](https://github.com/Zcross091/Research-Tools/releases/latest).
+
+### Is my data private?
+Traffic/keyword lookups made by the optional backend query public sources (RDAP, Tranco, search suggestions). API keys you save stay in the local SQLite store and are never returned in full by the API. See the [Security Model](#security-model).
+
+---
+
 ## Contributing
 
 Contributions are welcome. Please:
@@ -243,5 +293,7 @@ Contributions are welcome. Please:
 4. Open a pull request with a clear description of the change and how it was verified
 
 ---
+
+Built for SEO professionals, digital marketers, agencies, and creators who need website traffic insights, keyword ideas, competitor benchmarks, backlink data, YouTube channel analytics, audience demographics, and technical site audits — in one free research tool instead of six subscriptions.
 
 <sub>OmniResearch PRO · Unified Market, Competitor & SEO Intelligence · Built by StateCraft</sub>
