@@ -1,77 +1,247 @@
-# OmniResearch | Unified All-in-One Research Tools Platform
+# OmniResearch PRO
 
-A high-performance market, competitor, audience, and keyword intelligence platform consolidating **Similarweb**, **SocialBlade**, **vidIQ**, **SparkToro**, **Audiense**, **Brandwatch**, and **Google Trends** into a single modern web application.
+**All-in-one market, competitor, keyword, creator, audience & site-audit intelligence — in one suite.**
 
----
+[![Build Windows](https://img.shields.io/github/actions/workflow/status/Zcross091/Research-Tools/build-windows.yml?branch=main&label=Build%20Windows)](https://github.com/Zcross091/Research-Tools/actions/workflows/build-windows.yml)
+[![Build APK](https://img.shields.io/github/actions/workflow/status/Zcross091/Research-Tools/build.yml?branch=main&label=Build%20APK)](https://github.com/Zcross091/Research-Tools/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/Zcross091/Research-Tools?label=Latest%20release)](https://github.com/Zcross091/Research-Tools/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Web%20%7C%20Android-lightgrey)](#download)
 
-## Features & Supported Tools
+OmniResearch PRO consolidates the workflows of Similarweb, Semrush/Ahrefs, SocialBlade, vidIQ, SparkToro, and Brandwatch into a single application with a unified interface. It runs in three modes:
 
-1. **Website & Competitor Intelligence** (*Similarweb clone*)
-   - Total estimated monthly visits with 6-month historical curve.
-   - Global rank, country rank, and category benchmarks.
-   - Engagement metrics: Bounce rate, pages per visit, average session duration.
-   - Traffic acquisition channels: Direct, Organic Search, Social, Referral, Email, Display.
-   - Top countries traffic distribution with visual bars.
-   - Live technology stack detector: Frameworks (React, Next.js), CMS (WordPress, Shopify), Analytics (GA4, Mixpanel), Hosting/CDN (Cloudflare, AWS), Payments (Stripe).
+- **Web portal** — launch instantly in the browser: <https://zcross091.github.io/Research-Tools/>
+- **Desktop (Windows)** — native installer + portable build (Electron)
+- **Mobile (Android)** — signed APK (Capacitor)
 
-2. **Keywords & Trend Intelligence** (*Google Trends / Semrush / Ahrefs clone*)
-   - 12-month Google Trends Interest Over Time normalized timeline (0-100 scale).
-   - Monthly search volume estimates, Keyword Difficulty (KD %), and CPC benchmarks.
-   - Search intent classification (Informational, Commercial, Transactional, Navigational).
-   - Fast-rising & Breakout queries (+150%, +450%, "Breakout").
-   - Live real-time Google Autocomplete suggestions with 1-click copy.
-   - "People Also Ask" questions classified by Who, What, Where, Why, How, Best.
-
-3. **Creator & Social Intelligence** (*SocialBlade & vidIQ clone*)
-   - YouTube channel subscriber counts, total views, and video counts.
-   - SocialBlade grade rating (`A++`, `A`, `B+`).
-   - Estimated monthly and annualized monetization earnings brackets ($).
-   - 1-Year subscriber growth projection and engagement rate.
-   - **vidIQ Video SEO Tag Inspector**: Paste any YouTube video link to extract all hidden tags, title SEO score, and word counts with 1-click "Copy All Tags".
-
-4. **Audience & Brand Intelligence** (*SparkToro & Brandwatch clone*)
-   - Platform affinity scores: Where the target audience hangs out (Reddit, YouTube, Twitter/X, LinkedIn, Podcasts).
-   - Real-time Reddit community discovery with active member counts.
-   - Brandwatch NLP discussion sentiment distribution (Positive, Neutral, Negative) + executive summary.
-   - Demographic profile (age brackets, top job roles).
-   - Trending social topics and hashtags.
-
-5. **Head-to-Head Comparison Matrix**
-   - Side-by-side comparison for two competitor websites (e.g. `stripe.com` vs `shopify.com`).
-   - Side-by-side comparison for two keywords (e.g. `react` vs `vue`).
-
-6. **Executive Export**
-   - 1-click export to structured `.CSV` spreadsheet.
-   - 1-click print / export to formatted executive PDF summary.
-
-7. **Client Reputation & Data Transparency**
-   - Every metric displays a **Data Confidence Level** badge (e.g. 98%) with transparent attribution to verified sources and deterministic models.
-   - Built-in SQLite caching ensures sub-50ms repeat searches and protects against upstream IP rate limits.
+The app is **dual-engine**: when the local Python backend is running it serves live-enriched data; otherwise an on-device estimation engine keeps every module working offline. Every metric carries a transparent **Data Confidence** score and source attribution.
 
 ---
 
-## Quickstart Guide
+## Table of Contents
 
-### 1. Backend Service (FastAPI)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Quickstart](#quickstart)
+- [Configuration](#configuration)
+- [API Reference](#api-reference)
+- [Project Structure](#project-structure)
+- [Testing](#testing)
+- [Security Model](#security-model)
+- [Release Process](#release-process)
+- [Contributing](#contributing)
+
+---
+
+## Features
+
+| Module | Capabilities |
+|---|---|
+| **Website Intelligence** | Monthly visits with 36-month history, global/country/category rank, bounce rate, pages/visit, session duration, traffic channels, top countries, directory (sub-path) segmentation, competitor matrix, backlink profile, e-commerce shopper intelligence, live technology-stack detection |
+| **Keywords & Trends** | 12-month trend timeline (0–100), search volume, keyword difficulty, CPC, search intent, rising/breakout queries, live Google Autocomplete suggestions, People-Also-Ask grouped by question type, keyword-gap matrix |
+| **Creator & Video SEO** | Channel subscribers/views/videos, SocialBlade-style grade, estimated earnings, growth projections, engagement rate, YouTube video tag inspector with SEO score |
+| **Audience & Brand** | Platform affinity scores, Reddit community discovery, sentiment distribution with executive summary, demographics, trending topics/hashtags, viral articles |
+| **Site Audit** | Multi-page crawl (sitemap-seeded, rate-limited): health score/grade, broken links, missing titles/meta/canonicals/H1/ALT text, status summary |
+| **Compare** | Side-by-side website and keyword comparisons |
+| **First-Party Connectors** | Import Google Search Console / GA4 CSV exports to ground estimates in your own data |
+| **Executive Export** | One-click CSV export and print-ready PDF brief with white-label agency branding |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph clients [Clients]
+        WEB[Web portal<br/>GitHub Pages]
+        DESK[Desktop<br/>Electron · Windows]
+        MOB[Mobile<br/>Capacitor · Android]
+    end
+    subgraph app [Frontend — React + Vite + Tailwind]
+        UI[Module dashboards<br/>lazy-loaded per tab]
+        API[Dual-engine API layer]
+        ENG[On-device engine<br/>offline fallback]
+    end
+    subgraph backend [Backend — FastAPI + SQLite]
+        R[Routers /api/*]
+        S[Services: traffic · keywords · social<br/>audience · crawler · tech detection]
+        DB[(SQLite cache<br/>settings · audits · connectors)]
+    end
+    WEB --> UI
+    DESK --> UI
+    MOB --> UI
+    UI --> API
+    API -->|backend reachable| R
+    API -->|offline| ENG
+    R --> S --> DB
+```
+
+- **Frontend:** React 18, Vite, Tailwind CSS, Recharts (code-split per tab), Lucide icons. Served from `file://` in Electron/Capacitor via a relative base path.
+- **Backend:** FastAPI + Pydantic v2, SQLite (WAL) for caching/settings/audits, `httpx` async clients with SSRF-guarded fetching.
+- **CI/CD:** GitHub Actions builds the Windows installer/portable and the signed Android APK on every push to `main`, publishing to GitHub Releases.
+
+---
+
+## Quickstart
+
+### Prerequisites
+
+- Python 3.11+
+- Node.js 20+
+
+### 1. Backend (optional, recommended)
+
 ```powershell
-# Navigate to backend and install dependencies
 cd backend
 python -m pip install -r requirements.txt
 
-# Run the server
-$env:PYTHONPATH="."
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+$env:PYTHONPATH = "."
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-The backend API and Swagger docs will be live at `http://127.0.0.1:8000/docs`.
 
-### 2. Frontend Application (React + Vite)
+API and interactive docs: <http://127.0.0.1:8000/docs> · Health: <http://127.0.0.1:8000/health>
+
+### 2. Frontend (development)
+
 ```powershell
-# In a new terminal, navigate to frontend and install dependencies
 cd frontend
 npm.cmd install
-
-# Start development server
-npm.cmd run dev
+npm.cmd run dev        # http://localhost:5173 (proxies /api → :8000)
 ```
-Open your browser at `http://localhost:5173`.
 
+### 3. Production builds
+
+```powershell
+cd frontend
+npm.cmd run build                # web bundle → frontend/dist (synced copy in /app for Pages)
+npm.cmd run build:win            # Windows installer + portable (.exe) via electron-builder
+```
+
+> The hosted web portal bundle lives in [`app/`](app/) and is kept in sync from `frontend/dist` on release.
+
+---
+
+## Configuration
+
+### Backend environment variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `OMNI_CORS_ORIGINS` | — | Extra comma-separated origins allowed by CORS (e.g. a deployed portal origin) |
+| `OMNI_RATE_LIMIT_PER_MIN` | `180` | Per-IP request limit on `/api/*` (HTTP 429 when exceeded; `0` disables) |
+| `OMNI_ALLOW_PRIVATE_HOSTS` | unset | Set to `1` only for local development against `localhost` targets — disables SSRF host protections |
+| `DATAFORSEO_LOGIN` / `DATAFORSEO_PASSWORD` | — | Optional DataForSEO credentials (or save them in-app under Settings) |
+| `AHREFS_API_KEY`, `CRUX_API_KEY`, `YOUTUBE_API_KEY` | — | Optional third-party API keys |
+
+### Android signing (CI)
+
+Signed APK releases require four GitHub Actions secrets. When they are absent, CI warns and skips signing (the unsigned build is still produced for verification):
+
+```powershell
+.\scripts\generate-keystore.ps1 -Password "<strong-password>"   # creates keystore + base64 payload
+Get-Content .\release.keystore.base64.txt | gh secret set ANDROID_KEYSTORE_BASE64
+gh secret set KEYSTORE_PASSWORD
+gh secret set KEY_ALIAS
+gh secret set KEY_PASSWORD
+```
+
+> The signing keystore is the app's permanent update identity. Keep a safe backup of it — losing it means Android users must uninstall/reinstall on the next update.
+
+---
+
+## API Reference
+
+Base URL (local): `http://127.0.0.1:8000` — interactive OpenAPI docs at `/docs`.
+
+| Endpoint | Description |
+|---|---|
+| `GET /health` | Liveness + version |
+| `GET /api/traffic/analyze?domain=` | Website & competitor intelligence |
+| `GET /api/keywords/analyze?q=&country=` | Keyword volume, difficulty, trends, gap matrix |
+| `GET /api/keywords/suggestions?q=` | Live autocomplete suggestions |
+| `GET /api/social/analyze?query=` | Creator/channel analysis |
+| `GET /api/social/tags?video_id=` (alias `/video-tags?url=`) | YouTube video tag inspection |
+| `GET /api/audience/analyze?topic=` | Audience & brand intelligence |
+| `GET\|POST /api/audit/run?domain=&max_pages=` | Run a site audit crawl (5–50 pages) |
+| `GET /api/audit/results?domain=` | Latest stored audit (runs one if absent) |
+| `GET /api/connectors/summary?domain=` | First-party data status |
+| `POST /api/connectors/gsc/upload` | Multipart: `domain` + CSV `file` (≤ 10 MiB) |
+| `POST /api/connectors/ga4/upload` | Multipart: `domain` + CSV `file` (≤ 10 MiB) |
+| `POST /api/summary/generate` | Executive summary bullets — JSON `{ "module_type": "traffic", "data": {…} }` |
+| `GET /api/settings/keys` | Credential status (masked; never returns full secrets) |
+| `POST /api/settings/keys` | Save credentials — omitted fields are left untouched, `""` clears a field |
+
+Static portals served by the backend: `/` (API index), `/landing`, `/portal`, `/web`, `/app/`, `/downloads/`, `/static/`.
+
+---
+
+## Project Structure
+
+```
+.
+├── index.html                 # Public landing page (GitHub Pages root)
+├── app/                       # Hosted web-portal bundle (synced from frontend/dist)
+├── frontend/
+│   ├── src/
+│   │   ├── components/        # Dashboards, modals, navbar, splash
+│   │   ├── services/          # api.js (dual-engine) · clientEngine.js (offline) · updater.js
+│   │   └── App.jsx            # Shell, theming, tab routing, request sequencing
+│   ├── electron/              # Desktop shell (main + preload)
+│   └── package.json           # Version source of truth for releases/updater
+├── backend/
+│   ├── app/
+│   │   ├── routers/           # traffic · keywords · social · audience · audit · connectors · settings · summary
+│   │   ├── services/          # Intelligence engines + SSRF url_guard
+│   │   ├── models/            # Pydantic schemas
+│   │   ├── database.py        # SQLite (WAL): cache · settings · audits · connectors
+│   │   └── main.py            # App factory: CORS, rate limiting, static portals
+│   └── tests/
+├── scripts/                   # Keystore generation and maintenance utilities
+└── .github/workflows/         # Build Windows · Build APK · Release APK
+```
+
+---
+
+## Testing
+
+```powershell
+cd backend
+python -m pytest tests -q      # 17 tests: services, SSRF guard, rate limiting, portal serving
+cd ../frontend
+npm.cmd run build              # production build smoke check
+```
+
+The traffic newly-launched test is fully hermetic (upstream RDAP/Tranco calls stubbed); a few service tests exercise live public endpoints and require network access.
+
+---
+
+## Security Model
+
+- **SSRF protection:** user-supplied targets are validated before fetching — non-public IPs (loopback/private/link-local incl. cloud metadata), non-standard ports, and redirect hops to internal hosts are rejected (`OMNI_ALLOW_PRIVATE_HOSTS=1` opts out for local dev only).
+- **CORS:** restricted to local dev origins and `file://` (Electron/Capacitor); extend explicitly via `OMNI_CORS_ORIGINS`.
+- **Rate limiting:** per-IP fixed-window limit on `/api/*`.
+- **Secrets:** API keys are stored in the local SQLite settings store and never returned in full by the API (masked status only). Signing keys live only in CI secrets — never in the repository.
+- **Desktop hardening:** sandboxed renderer, context isolation, `webSecurity` on, DevTools disabled in packaged builds, navigation locked to the bundled UI, all web permissions denied by default.
+
+---
+
+## Release Process
+
+1. Bump the version: `cd frontend && npm.cmd version patch --no-git-tag-version`
+2. Rebuild and sync the web portal: `npm.cmd run build`, then copy `frontend/dist` → `app/`
+3. Commit and push to `main`
+4. CI builds the Windows `.exe` pair and signed APK, publishing both to the matching GitHub Release (e.g. `v1.0.15`); GitHub Pages redeploys the portal automatically
+
+---
+
+## Contributing
+
+Contributions are welcome. Please:
+
+1. Fork the repository and create a feature branch from `main`
+2. Keep changes focused; follow the existing code style in neighboring files
+3. Run the backend test suite and a production frontend build before submitting
+4. Open a pull request with a clear description of the change and how it was verified
+
+---
+
+<sub>OmniResearch PRO · Unified Market, Competitor & SEO Intelligence · Built by StateCraft</sub>
